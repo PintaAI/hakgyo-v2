@@ -22,6 +22,8 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { useSharedFlag } from "../../lib/use-shared-flag";
+
 import { hapticSelection } from "../../lib/haptics";
 import { formatCountdown } from "../../lib/reading-time";
 import {
@@ -49,6 +51,11 @@ const RELEASE_SETTLE_MS = 320;
 
 /** Within this distance of the bottom, the content counts as at its end. */
 const AT_END_SLACK = 8;
+/**
+ * Within this distance of the bottom, what ends the page (a material's
+ * footer) may be on screen, so it keeps its live values up to date.
+ */
+const NEAR_END_DISTANCE = 600;
 
 /** How far past the end the finger travels before a release continues. */
 const PULL_THRESHOLD = 200;
@@ -67,6 +74,13 @@ const SNAP_JUMP = 16;
 /** The hint's bounce: how far up and how long each way. */
 const HINT_BOUNCE = 6;
 const HINT_BOUNCE_MS = 520;
+/**
+ * Bounces each time the end is reached, then rests. Not endless: on Android
+ * every frame of a Reanimated animation is committed through the whole
+ * screen's view tree (Reanimated's default there), so an endless bounce kept
+ * a long material redrawing for as long as the learner stayed at its end.
+ */
+const HINT_BOUNCES = 3;
 /** The spring the indicator snaps back with when a pull is let go. */
 const SNAP_BACK = { damping: 15, stiffness: 170, mass: 0.9 };
 /** The bouncier spring of the arrow snapping into place at the threshold. */
@@ -124,6 +138,8 @@ export function usePullToContinue({
   const pull = useSharedValue(0);
   /** Set by the screen from its scroll position (and for short content). */
   const atEnd = useSharedValue(false);
+  /** Close enough to the end that the page's last views may be showing. */
+  const nearEnd = useSharedValue(false);
   /** Off while the screen must not continue (unread pages, busy). */
   const enabled = useSharedValue(true);
   const origin = useSharedValue<number | null>(null);
@@ -243,6 +259,8 @@ export function usePullToContinue({
         (event.contentOffset.y + event.layoutMeasurement.height);
       const end = distanceFromBottom <= AT_END_SLACK;
       if (end !== atEnd.value) atEnd.value = end;
+      const near = distanceFromBottom <= NEAR_END_DISTANCE;
+      if (near !== nearEnd.value) nearEnd.value = near;
     },
   });
 
@@ -254,6 +272,7 @@ export function usePullToContinue({
     releasing,
     drop,
     atEnd,
+    nearEnd,
     enabled,
   };
 }
@@ -390,9 +409,10 @@ export function PullToContinueIndicator({
   enabled: SharedValue<boolean>;
   busy: boolean;
 }) {
-  // The hint bounces only while it shows: an endless animation on a hidden
-  // view would still cost a frame of UI-thread work, every frame. That
-  // includes a game or sheet opened over this screen, which stays mounted.
+  // The hint bounces a few times when it shows, and never while hidden: an
+  // animation on a hidden view still costs a frame of UI-thread work, every
+  // frame. That includes a game or sheet opened over this screen, which
+  // stays mounted.
   const bounce = useSharedValue(0);
   const reducedMotion = useReducedMotion();
   const inFront = useScreenActive();
@@ -414,7 +434,7 @@ export function PullToContinueIndicator({
         };
         bounce.value = withRepeat(
           withSequence(withTiming(-HINT_BOUNCE, half), withTiming(0, half)),
-          -1,
+          HINT_BOUNCES,
         );
       } else {
         cancelAnimation(bounce);
@@ -639,7 +659,9 @@ export function ReadingGuardIndicator({
   guard: ReadingGuard;
   atEnd: SharedValue<boolean>;
 }) {
-  const remaining = useReadingGuardRemaining(guard);
+  // Faded out until the end is reached: no countdown re-renders till then.
+  const shown = useSharedFlag(atEnd);
+  const remaining = useReadingGuardRemaining(guard, shown);
   const { required } = guard;
   return (
     <PullHoldIndicator
