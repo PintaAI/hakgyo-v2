@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import {
   getLearningMilestone,
@@ -17,28 +17,10 @@ import { authClient } from "../../lib/auth-client";
 import { chapterCelebrated } from "../../lib/chapter-celebrations";
 import { readCourseOutline, useCourseOutline } from "../../sync/hooks";
 import { Action, Eyebrow, ProgressBar } from "../learning-ui";
+import { useScreenReaderEnabled } from "../../lib/use-screen-reader-enabled";
 import { StudyAction } from "../study-glass";
 import { SymbolIcon } from "../ui/symbol-icon";
 
-/** Whether VoiceOver or TalkBack is on, following changes. */
-function useScreenReaderEnabled() {
-  const [enabled, setEnabled] = useState(false);
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isScreenReaderEnabled().then((value) => {
-      if (active) setEnabled(value);
-    });
-    const subscription = AccessibilityInfo.addEventListener(
-      "screenReaderChanged",
-      setEnabled,
-    );
-    return () => {
-      active = false;
-      subscription.remove();
-    };
-  }, []);
-  return enabled;
-}
 type FooterIssue =
   { kind: "requirements" } | { kind: "error"; message: string };
 

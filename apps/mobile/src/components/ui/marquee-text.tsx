@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
@@ -11,18 +11,33 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
 /** Points per second the text moves while it slides (as on the web). */
 const SPEED = 30;
 /** How long the text rests at each end. */
 const PAUSE_MS = 1600;
+/**
+ * Slides this many times, then rests at its start with an ellipsis. An endless slide redraws
+ * the screen every frame for as long as it shows (on Android, the whole
+ * window), which costs the screen under it its smooth scrolling.
+ */
+const ROUNDS = 2;
 /** A text far wider than any screen, so its own width can be measured. */
 const MEASURE_WIDTH = 4000;
 
 /**
+ * Whether the marquees below this are in front of the learner. The sidebar
+ * stays mounted behind the screen while it is closed, where sliding titles
+ * would redraw the window every frame, unseen: it turns them off until it
+ * opens.
+ */
+export const MarqueeActiveContext = createContext(true);
+
+/**
  * Keeps text on one line. When it is wider than its box it slides to its end
- * and back, pausing at both ends; with reduced motion it is cut off with an
- * ellipsis instead. Mirrors `MarqueeText` on the web.
+ * and back, pausing at both ends, `ROUNDS` times; with reduced motion it is
+ * cut off with an ellipsis instead. Mirrors `MarqueeText` on the web.
  */
 export function MarqueeText({
   children,
@@ -39,7 +54,14 @@ export function MarqueeText({
   const [textWidth, setTextWidth] = useState(0);
   const overflow = Math.ceil(textWidth - boxWidth);
   const distance = boxWidth > 0 && overflow > 1 ? overflow : 0;
-  const slides = distance > 0 && !reduceMotion;
+  // After its last round it stays put, cut off with an ellipsis.
+  const [rested, setRested] = useState(false);
+  const active = useContext(MarqueeActiveContext);
+  // Shown again (the sidebar reopened), it slides again.
+  useEffect(() => {
+    if (!active) setRested(false);
+  }, [active]);
+  const slides = distance > 0 && !reduceMotion && !rested && active;
 
   const offset = useSharedValue(0);
   useEffect(() => {
@@ -54,7 +76,11 @@ export function MarqueeText({
         withDelay(PAUSE_MS, withTiming(-distance, leg)),
         withDelay(PAUSE_MS, withTiming(0, leg)),
       ),
-      -1,
+      ROUNDS,
+      false,
+      (finished) => {
+        if (finished) scheduleOnRN(setRested, true);
+      },
     );
     return () => cancelAnimation(offset);
   }, [distance, offset, slides]);

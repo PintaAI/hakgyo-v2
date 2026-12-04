@@ -114,13 +114,22 @@ export function useReadingGuard({
   return { locked, required: requiredSeconds, spent };
 }
 
-/** The seconds left on a reading guard, re-rendering only its caller. */
-export function useReadingGuardRemaining({
-  locked,
-  required,
-  spent,
-}: ReadingGuard) {
-  return useSyncExternalStore(spent.subscribe, () =>
-    locked ? Math.max(0, required - spent.get()) : 0,
+function subscribeToNothing() {
+  return () => undefined;
+}
+
+/**
+ * The seconds left on a reading guard, re-rendering only its caller. Pass
+ * `live: false` while the caller is not showing (scrolled away, faded out):
+ * it then keeps the last value instead of re-rendering every second, since
+ * each update makes Android lay out and redraw the whole screen.
+ */
+export function useReadingGuardRemaining(
+  { locked, required, spent }: ReadingGuard,
+  live = true,
+) {
+  return useSyncExternalStore(
+    live ? spent.subscribe : subscribeToNothing,
+    () => (locked ? Math.max(0, required - spent.get()) : 0),
   );
 }

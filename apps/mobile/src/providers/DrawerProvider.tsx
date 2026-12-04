@@ -13,6 +13,7 @@ import { View } from "react-native";
 import { Drawer } from "react-native-drawer-layout";
 
 import { Sidebar } from "../components/sidebar/Sidebar";
+import { MarqueeActiveContext } from "../components/ui/marquee-text";
 import { UpdatesDrawerContent } from "../components/updates/UpdatesDrawerContent";
 import { useAppTheme } from "./AppThemeProvider";
 import { useTransitionOverride } from "../navigation/screen-transition";
@@ -178,13 +179,17 @@ export function DrawerProvider({
   const renderDrawerContent = useCallback(
     () =>
       enabled ? (
-        <Sidebar
-          onClose={close}
-          onNavigate={navigate}
-          onOpenProfile={openProfile}
-        />
+        // Behind the screen while closed: its long titles slide only once
+        // it is open.
+        <MarqueeActiveContext.Provider value={drawerOpen}>
+          <Sidebar
+            onClose={close}
+            onNavigate={navigate}
+            onOpenProfile={openProfile}
+          />
+        </MarqueeActiveContext.Provider>
       ) : null,
-    [close, enabled, navigate, openProfile],
+    [close, drawerOpen, enabled, navigate, openProfile],
   );
   const updatesDrawerStyle = useMemo(
     () => ({

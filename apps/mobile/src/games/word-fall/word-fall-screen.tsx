@@ -257,6 +257,7 @@ const FallingWordView = memo(function FallingWordView({
   mode,
   playerLift,
   mistyped,
+  moving,
   targeted,
   onPress,
   world,
@@ -267,6 +268,8 @@ const FallingWordView = memo(function FallingWordView({
   mode: WordFallAnswerMode;
   playerLift: SharedValue<number>;
   mistyped: string;
+  /** The world is running: not paused, frozen or over. */
+  moving: boolean;
   /** The word the ship is aiming at. */
   targeted: boolean;
   /** Tapped: the game aims at it, or uses Intip on it. */
@@ -297,33 +300,32 @@ const FallingWordView = memo(function FallingWordView({
     [entityId, world],
   );
 
+  // Blinks only while the words move: paused, frozen or over, a word in
+  // danger shows a steady warning, so nothing animates behind the sheet.
   useAnimatedReaction(
     () => {
       const body = findBody(world.value, entityId);
-      return body
+      const inDanger = body
         ? fallProgress(body, arenaFor(field, playerLift.value)) > DANGER_FROM
         : false;
-    },
-    (inDanger, wasInDanger) => {
-      if (inDanger === wasInDanger) return;
-      if (!inDanger) {
-        cancelAnimation(dangerPulse);
-        dangerPulse.value = 0;
-        return;
-      }
+      if (!inDanger) return "safe";
       // A steady warning instead of a blinking one under Reduce Motion.
-      if (reducedMotion) {
-        dangerPulse.value = 0.5;
-        return;
-      }
-      dangerPulse.value = withRepeat(
-        withSequence(
-          withTiming(1, { duration: 420, easing: Easing.inOut(Easing.quad) }),
-          withTiming(0, { duration: 420, easing: Easing.inOut(Easing.quad) }),
-        ),
-        -1,
-        false,
-      );
+      return moving && !reducedMotion ? "blinking" : "steady";
+    },
+    (danger, previous) => {
+      if (danger === previous) return;
+      cancelAnimation(dangerPulse);
+      if (danger === "safe") dangerPulse.value = 0;
+      else if (danger === "steady") dangerPulse.value = 0.5;
+      else
+        dangerPulse.value = withRepeat(
+          withSequence(
+            withTiming(1, { duration: 420, easing: Easing.inOut(Easing.quad) }),
+            withTiming(0, { duration: 420, easing: Easing.inOut(Easing.quad) }),
+          ),
+          -1,
+          false,
+        );
     },
   );
   useEffect(() => () => cancelAnimation(dangerPulse), [dangerPulse]);
@@ -1924,6 +1926,7 @@ export function WordFallScreen({
             field={field}
             mode={answerMode}
             mistyped={entity.id === lockedTargetId ? mistyped : ""}
+            moving={simulating}
             playerLift={playerLift}
             hits={hits}
             onPress={handleWordPress}

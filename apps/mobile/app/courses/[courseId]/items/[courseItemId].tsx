@@ -28,7 +28,7 @@ import {
   View,
 } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
-import Animated from "react-native-reanimated";
+import Animated, { type SharedValue } from "react-native-reanimated";
 
 import {
   NativeContentRenderer,
@@ -69,6 +69,8 @@ import {
 import { AssessmentResult } from "../../../../src/components/learn/assessment-result";
 import { HeroTile } from "../../../../src/components/hero-tile";
 import { useDemoScroll } from "../../../../src/demo/demo-scroll";
+import { useScreenReaderEnabled } from "../../../../src/lib/use-screen-reader-enabled";
+import { useSharedFlag } from "../../../../src/lib/use-shared-flag";
 import { useCelebration } from "../../../../src/lib/tugas-celebrations";
 import { authClient } from "../../../../src/lib/auth-client";
 import { userErrorMessage } from "../../../../src/lib/error-message";
@@ -188,9 +190,14 @@ function CourseItemContent({
     }
     const fits =
       materialContentHeight.current <= materialViewportHeight.current + 32;
-    if (fits) pullToContinue.atEnd.value = true;
-    else if (pullToContinue.atEnd.value && !wasLong.current) {
-      pullToContinue.atEnd.value = false;
+    if (fits) {
+      pullToContinue.atEnd.value = true;
+      pullToContinue.nearEnd.value = true;
+    } else if (!wasLong.current) {
+      // Grew past the screen (images loaded): no longer at its end, until a
+      // scroll says so.
+      if (pullToContinue.atEnd.value) pullToContinue.atEnd.value = false;
+      if (pullToContinue.nearEnd.value) pullToContinue.nearEnd.value = false;
     }
     wasLong.current = !fits;
   };
@@ -822,6 +829,7 @@ function CourseItemContent({
               <View className="mt-10">
                 <MaterialFooterView
                   guard={readingGuard}
+                  nearEnd={pullToContinue.nearEnd}
                   learning={learning}
                   // One "next" row: pulling past the end is how to go on.
                   compact
@@ -876,15 +884,23 @@ const HomeToolbar = memo(function HomeToolbar() {
 
 /**
  * A material's footer, holding "continue" while the reading guard counts
- * down. It re-renders with each second of the countdown; the screen does not.
+ * down. The countdown is on its continue button, which a material shows
+ * only to screen readers (sighted learners read it on the pull indicator).
+ * So it re-renders with each second only for a screen reader, and only
+ * while the footer may be on screen (`nearEnd`): it sits inside the scroll
+ * content, where a render touches the whole page on Android.
  */
 function MaterialFooterView({
   guard,
+  nearEnd,
   ...props
 }: Omit<ComponentProps<typeof LearningFooterView>, "continueLock"> & {
   guard: ReadingGuard;
+  nearEnd: SharedValue<boolean>;
 }) {
-  const remaining = useReadingGuardRemaining(guard);
+  const nearby = useSharedFlag(nearEnd);
+  const screenReader = useScreenReaderEnabled();
+  const remaining = useReadingGuardRemaining(guard, nearby && screenReader);
   return (
     <LearningFooterView
       {...props}
