@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><title>Panel App Store Hakgyo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@500;600;800&family=Noto+Sans+KR:wght@600;900&display=block">
+<script src="panels.js"></script>
+<style>
+  /* Semua ukuran memakai --u = 1% lebar kanvas, jadi iPhone dan iPad memakai aturan yang sama. */
+  * { box-sizing: border-box; margin: 0 }
+  html, body { width: 100vw; height: 100vh; overflow: hidden }
+  body { --u: 1vw; position: relative; background: var(--bg); color: var(--fg); font-family: Geist, "Noto Sans KR", sans-serif; -webkit-font-smoothing: antialiased }
+  .doodle { position: absolute; inset: 0; background: var(--fg); -webkit-mask: url(../../apps/mobile/assets/background.png) 0 0 / calc(var(--u) * 46); mask: url(../../apps/mobile/assets/background.png) 0 0 / calc(var(--u) * 46); opacity: var(--doodle) }
+  .copy { position: absolute; left: calc(var(--u) * var(--gutter)); right: calc(var(--u) * var(--gutter)); top: var(--copy-top) }
+  .gloss { display: flex; align-items: baseline; gap: calc(var(--k) * 2); font-size: calc(var(--k) * 4); font-weight: 600; color: var(--sub) }
+  .gloss b { font: 900 calc(var(--k) * 6.4) "Noto Sans KR"; color: var(--accent) }
+  h1 { margin-top: calc(var(--k) * 2.4); font-size: calc(var(--k) * 11.4); line-height: 1; letter-spacing: -.045em; font-weight: 800; text-wrap: balance }
+  .device { position: absolute; left: 50%; transform: translateX(-50%); top: var(--dev-top); width: calc(var(--u) * var(--dev-w)); padding: calc(var(--u) * var(--bezel)); border-radius: calc(var(--u) * var(--dev-r)); background: #0b0e13; box-shadow: 0 0 0 calc(var(--u) * .28) var(--rim), 0 calc(var(--u) * 5) calc(var(--u) * 11) rgb(3 10 25 / .32) }
+  .device img { display: block; width: 100%; border-radius: calc(var(--u) * (var(--dev-r) - var(--bezel))) }
+  .phone { --k: var(--u); --gutter: 8; --copy-top: calc(var(--u) * 11); --dev-top: calc(var(--u) * 56); --dev-w: 78; --bezel: 1.6; --dev-r: 12.4; * 31) }
+  .pad { --k: calc(var(--u) * .68); --gutter: 8; --copy-top: calc(var(--u) * 8); --dev-top: calc(var(--u) * 41); --dev-w: 84; --bezel: 1.6; --dev-r: 4.6; * 14) }
+  .ink { --bg: #10151d; --fg: #fff; --sub: #a9b4c6; --accent: #5aa2ff; --rim: #39424f; --doodle: .8 }
+  .blue { --bg: #0068f5; --fg: #fff; --sub: #d3e5ff; --accent: #fff; --rim: #0b3f8c; --doodle: 1 }
+  .sky { --bg: #e2ecfd; --fg: #10151d; --sub: #4c5a70; --accent: #0062e8; --rim: #2a313c; --doodle: .75 }
+</style></head>
+<body><div class="doodle"></div>
+<div class="copy"><p class="gloss"><b></b><span></span></p><h1></h1></div>
+<div class="device"><img alt=""></div>
+<script>
+  // panel.html?d=iphone&i=0
+  const q = new URLSearchParams(location.search), d = q.get("d"), p = PANELS[+q.get("i")];
+  document.body.className = `${d === "ipad" ? "pad" : "phone"} ${p.tone}`;
+  const $ = (s) => document.querySelector(s);
+  $(".gloss b").textContent = p.word; $(".gloss span").textContent = p.gloss;
+  $("h1").textContent = p.title;
+  $(".device img").src = q.get("img") || `raw/${d}-${p.shot}.png`;
+</script></body></html>

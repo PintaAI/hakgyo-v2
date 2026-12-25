@@ -152,7 +152,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       "Tab Cari baru untuk mencari kursus, materi, kosakata, dan tugas yang sudah tersimpan, juga tanpa internet.",
       "Profil kini dibuka dari menu samping, sapaan di Hari Ini, atau ikon gerigi di pojok kanan atas.",
       "Saat Hakgyo sedang dalam perbaikan, kamu tetap bisa belajar. Progresmu dikirim setelah perbaikan selesai.",
-      "Di Android, ikon kini bergaya Material, dan menjawab dengan suara jadi lebih lancar di Android 13 ke atas.",
+      "Ikon tampil lebih rapi, dan menjawab dengan suara jadi lebih lancar.",
       "Setelah aplikasi diperbarui, kamu langsung melihat apa saja yang baru. Riwayatnya ada di Pengaturan → Yang baru.",
     ],
   },
