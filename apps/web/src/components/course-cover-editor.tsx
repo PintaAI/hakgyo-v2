@@ -28,6 +28,7 @@ import {
   MAX_COURSE_THUMBNAIL_SIZE,
   type CourseThumbnailContentType,
 } from "~/lib/course-thumbnail";
+import { shrinkCourseThumbnail } from "~/lib/course-thumbnail-processing";
 import { getErrorMessage } from "~/lib/error-message";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
@@ -81,16 +82,16 @@ export function CourseCoverEditor({
       .catch(() => undefined);
   }
 
-  async function upload(file: File) {
+  async function upload(picked: File) {
     if (
       !courseThumbnailContentTypes.includes(
-        file.type as CourseThumbnailContentType,
+        picked.type as CourseThumbnailContentType,
       )
     ) {
       toast.error("Gunakan gambar JPEG, PNG, WebP, atau GIF.");
       return;
     }
-    if (file.size > MAX_COURSE_THUMBNAIL_SIZE) {
+    if (picked.size > MAX_COURSE_THUMBNAIL_SIZE) {
       toast.error("Thumbnail maksimal 5 MB.");
       return;
     }
@@ -98,6 +99,7 @@ export function CourseCoverEditor({
     let uploadedKey: string | null = null;
     const previousKey = getManagedCourseThumbnailKey(thumbnailUrl, courseId);
     try {
+      const file = await shrinkCourseThumbnail(picked);
       const target = await createUpload.mutateAsync({
         courseId,
         contentType: file.type as CourseThumbnailContentType,

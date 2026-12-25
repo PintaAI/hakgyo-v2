@@ -55,7 +55,9 @@ export function LearningItemRow({
 }) {
   const { colors } = useAppTheme();
   const meta = getLearningItemTypeMeta(type);
-  const titleClass = `text-[15px] font-semibold leading-5 ${highlighted ? "text-primary" : "text-foreground"}`;
+  // Hangul makes the line taller than Latin text: with less than 24pt, Android
+  // cuts the tails off g, j, p and y in a title that mixes both.
+  const titleClass = `text-[15px] font-semibold leading-6 ${highlighted ? "text-primary" : "text-foreground"}`;
   return (
     <View className={isLast ? "pb-1" : "pb-6"}>
       {!isLast ? (
@@ -93,7 +95,7 @@ export function LearningItemRow({
           onPress={onPress}
         >
           <View className="flex-row items-start gap-3">
-            <View className="min-w-0 flex-1 gap-1">
+            <View className="min-w-0 flex-1 gap-0.5">
               {/* One line slides when it is too long to read whole. */}
               {titleLines === 1 ? (
                 <MarqueeText className={titleClass}>{title}</MarqueeText>
