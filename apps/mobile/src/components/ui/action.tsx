@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, Text } from "react-native";
 
 import type { ThemeColors } from "../../theme/colors";
 import { useAppTheme } from "../../providers/AppThemeProvider";
+import { solidActionColors } from "../../theme/colors";
 import { SymbolIcon } from "./symbol-icon";
 import type { SymbolName } from "./symbol-names";
 
@@ -93,17 +94,24 @@ export function Action({
   accessibilityLabel?: string;
   accessibilityHint?: string;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, colorScheme } = useAppTheme();
   const style = variants[variant];
+  const solid = solidActionColors(colors, colorScheme);
   const spinnerColor =
     variant === "primary"
-      ? colors.primaryForeground
+      ? solid.label
       : variant === "destructive"
         ? colors.destructiveForeground
         : variant === "destructiveTinted"
           ? colors.destructive
           : colors.primary;
-  const iconColor = variants[variant].icon(colors);
+  const labelColor =
+    variant === "primary"
+      ? solid.label
+      : variant === "outline"
+        ? solid.fill
+        : undefined;
+  const iconColor = labelColor ?? style.icon(colors);
   const iconSize = size === "sm" || size === "inline" ? 16 : 18;
   return (
     <Pressable
@@ -118,6 +126,9 @@ export function Action({
       // Only set when disabled: an inline opacity of 1 would override the
       // pressed-state opacity from the class.
       style={{
+        ...(variant === "primary"
+          ? { backgroundColor: solid.fill, borderColor: solid.fill }
+          : null),
         ...(disabled ? { opacity: 0.5 } : null),
         ...(align === "start" ? { alignSelf: "flex-start" } : null),
       }}
@@ -143,6 +154,7 @@ export function Action({
       <Text
         className={`shrink text-center ${sizes[size].text} ${style.text}`}
         numberOfLines={2}
+        style={labelColor ? { color: labelColor } : undefined}
       >
         {children}
       </Text>

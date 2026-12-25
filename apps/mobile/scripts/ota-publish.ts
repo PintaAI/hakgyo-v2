@@ -9,7 +9,9 @@
  * compares the project's fingerprint with every finished build on the channel
  * and runtime, and publishes only when all of them match. A build whose hash
  * differs still counts as matching when the only difference is where bun
- * installed the packages (see `native-fingerprint.ts`).
+ * installed the packages, or which system made the fingerprint. A build that
+ * recorded no native modules is compared through its commit instead (see
+ * `native-fingerprint.ts`).
  *
  * It then bundles with the `env` block of the channel's eas.json build profile
  * (`eas update` alone would inline apps/mobile/.env), checks that the bundle
@@ -25,14 +27,23 @@
  */
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { releaseNotesUpTo } from "@hakgyo/shared/release-notes";
 
 import config from "../app.config";
-import { type Fingerprint, nativeDifferences } from "./native-fingerprint";
+import packageJson from "../package.json";
+import {
+  type Fingerprint,
+  lacksNativeModules,
+  nativeDifferences,
+  nativeModulesMissingAt,
+  recordsNativeModules,
+  withoutNativeModules,
+} from "./native-fingerprint";
 
-const PROJECT_DIR = new URL("..", import.meta.url).pathname;
+const PROJECT_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DIST_DIR = join(PROJECT_DIR, "dist");
 /** EAS channels; each build profile in eas.json uses the EAS environment of the same name. */
 const CHANNELS = ["development", "preview", "production"] as const;
@@ -82,6 +93,60 @@ function easJson<T>(args: string[]): T {
   const start = output.search(/^[[{]/m);
   if (start === -1) fail(`eas ${args[0]} printed no JSON.`);
   return JSON.parse(output.slice(start)) as T;
+}
+
+/** Runs git in the project; null when it fails (an unknown commit, say). */
+function git(args: string[]): string | null {
+  const result = Bun.spawnSync(["git", ...args], {
+    cwd: PROJECT_DIR,
+    stdout: "pipe",
+    stderr: "ignore",
+  });
+  return result.exitCode === 0 ? result.stdout.toString() : null;
+}
+
+/** What differs between a build that recorded no native modules and the project. */
+function differencesThroughCommit(
+  build: Build,
+  recorded: Fingerprint,
+  project: Fingerprint,
+): string[] {
+  const differences = nativeDifferences(
+    withoutNativeModules(recorded),
+    withoutNativeModules(project),
+  );
+  const commit = build.gitCommitHash;
+  const lock = commit ? git(["show", `${commit}:bun.lock`]) : null;
+  const manifest = commit
+    ? git(["show", `${commit}:apps/mobile/package.json`])
+    : null;
+  const patches = commit
+    ? git(["diff", "--name-only", commit, "--", ":/patches"])
+    : null;
+  const newPatches =
+    git(["ls-files", "--others", "--exclude-standard", "--", ":/patches"]) ??
+    "";
+  if (lock === null || manifest === null || patches === null) {
+    return [
+      ...differences,
+      "no native modules recorded, and its commit is not in this clone (git fetch)",
+    ];
+  }
+  const { dependencies = {} } = JSON.parse(manifest) as {
+    dependencies?: Record<string, string>;
+  };
+  return [
+    ...differences,
+    ...nativeModulesMissingAt(
+      {
+        lock,
+        dependencies,
+        changedPatches: `${patches}\n${newPatches}`.split("\n"),
+      },
+      project,
+      packageJson.dependencies,
+    ),
+  ];
 }
 
 const { values } = parseArgs({
@@ -189,41 +254,61 @@ for (const platform of platforms) {
       `! ${platform}: only the newest ${BUILD_LIMIT} builds were checked.`,
     );
   }
-  const { hash } = easJson<{ hash: string }>([
+  const project = easJson<Fingerprint>([
     "fingerprint:generate",
     "--platform",
     platform,
     "--environment",
     channel,
   ]);
-  const differing = builds.filter((build) => build.fingerprint?.hash !== hash);
-  // Builds with the same recorded fingerprint need one comparison between them.
-  const differencesByHash = new Map<string, string[]>();
-  for (const build of differing) {
-    const recorded = build.fingerprint?.hash;
-    if (!recorded || differencesByHash.has(recorded)) continue;
-    const { fingerprint1, fingerprint2 } = easJson<{
-      fingerprint1: Fingerprint;
-      fingerprint2: Fingerprint;
-    }>([
-      "fingerprint:compare",
-      "--build-id",
-      build.id,
-      "--environment",
-      channel,
-    ]);
-    differencesByHash.set(
-      recorded,
-      nativeDifferences(fingerprint1, fingerprint2),
+  const { hash } = project;
+  // Without them, a build that lacks them too would match blindly.
+  if (!recordsNativeModules(project)) {
+    fail(
+      `Could not list the ${platform} native modules, so nothing can be compared. ` +
+        "Run `bun install` and check that `node` is on PATH.",
     );
   }
+  const differing = builds.filter((build) => build.fingerprint?.hash !== hash);
+  // Builds with the same recorded fingerprint need one download between them.
+  const recordedByHash = new Map<string, Fingerprint>();
+  const differencesByBuild = new Map<string, string[]>();
+  let throughCommit = 0;
+  for (const build of differing) {
+    const recordedHash = build.fingerprint?.hash;
+    if (!recordedHash) continue;
+    let recorded = recordedByHash.get(recordedHash);
+    if (!recorded) {
+      recorded = easJson<{ fingerprint1: Fingerprint }>([
+        "fingerprint:compare",
+        "--build-id",
+        build.id,
+        "--environment",
+        channel,
+      ]).fingerprint1;
+      recordedByHash.set(recordedHash, recorded);
+    }
+    if (lacksNativeModules(recorded)) {
+      // Such builds share a hash whatever their modules: check each commit.
+      throughCommit += 1;
+      console.warn(
+        `! ${platform}: build ${build.appBuildVersion ?? build.id} recorded no native modules; ` +
+          `comparing the packages of its commit ${build.gitCommitHash?.slice(0, 8) ?? "?"} instead.`,
+      );
+      differencesByBuild.set(
+        build.id,
+        differencesThroughCommit(build, recorded, project),
+      );
+    } else {
+      differencesByBuild.set(build.id, nativeDifferences(recorded, project));
+    }
+  }
   const mismatched = differing.filter(
-    (build) =>
-      differencesByHash.get(build.fingerprint?.hash ?? "")?.length !== 0,
+    (build) => differencesByBuild.get(build.id)?.length !== 0,
   );
   if (mismatched.length === 0) {
     const moved = differing.length
-      ? ` (${differing.length} differ only in bun store folders)`
+      ? ` (${differing.length} by comparing sources${throughCommit ? `, ${throughCommit} through the commit` : ""})`
       : "";
     console.log(
       `✓ ${platform}: ${builds.length} build(s) match fingerprint ${hash.slice(0, 12)}${moved}`,
@@ -239,8 +324,7 @@ for (const platform of platforms) {
       `    ${build.id}  ${build.createdAt.slice(0, 10)}  build ${build.appBuildVersion ?? "?"}  ` +
         `commit ${build.gitCommitHash?.slice(0, 8) ?? "?"}  fingerprint ${build.fingerprint?.hash.slice(0, 12) ?? "none"}`,
     );
-    for (const source of differencesByHash.get(build.fingerprint?.hash ?? "") ??
-      []) {
+    for (const source of differencesByBuild.get(build.id) ?? []) {
       console.error(`        changed: ${source}`);
     }
   }
