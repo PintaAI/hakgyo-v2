@@ -31,6 +31,7 @@ export async function generateCourseThumbnail(input: ThumbnailInput) {
   return generateOpenAiImage({
     prompt,
     size: "1536x864",
+    outputCompression: 80,
     logLabel: "Course thumbnail generation failed",
     reference: input.logo
       ? {

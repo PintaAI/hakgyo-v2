@@ -934,7 +934,7 @@ const DeckCard = memo(function DeckCard({
             peelTipY={peelTipY}
             canReveal={canReveal}
             onReveal={revealThisCard}
-            counter={`${ordinal + 1} of ${count}`}
+            counter={`${ordinal + 1} dari ${count}`}
             resolveAssetUrl={resolveAssetUrl}
           />
         ) : (

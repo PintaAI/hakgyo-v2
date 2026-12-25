@@ -18,7 +18,7 @@ type DecodedImage = {
   close: () => void;
 };
 
-async function decodeImage(file: File): Promise<DecodedImage> {
+export async function decodeImage(file: File): Promise<DecodedImage> {
   if (typeof createImageBitmap === "function") {
     try {
       const bitmap = await createImageBitmap(file, {

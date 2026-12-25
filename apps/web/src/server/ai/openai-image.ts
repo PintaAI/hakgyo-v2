@@ -11,6 +11,8 @@ export async function generateOpenAiImage(input: {
   size: string;
   quality?: "low" | "medium" | "high";
   outputFormat?: "webp" | "png";
+  /** 0-100, for WebP; OpenAI's default of 100 makes files of about 1 MB. */
+  outputCompression?: number;
   reference?: { bytes: Uint8Array; contentType: string; fileName: string };
   logLabel: string;
 }) {
@@ -21,11 +23,15 @@ export async function generateOpenAiImage(input: {
     size: input.size,
     quality: input.quality ?? "medium",
     output_format: input.outputFormat ?? "webp",
+    ...(input.outputCompression !== undefined
+      ? { output_compression: input.outputCompression }
+      : {}),
   };
   let body: string | FormData = JSON.stringify(options);
   if (input.reference) {
     const form = new FormData();
-    for (const [key, value] of Object.entries(options)) form.set(key, value);
+    for (const [key, value] of Object.entries(options))
+      form.set(key, String(value));
     form.set(
       "image",
       new Blob([Uint8Array.from(input.reference.bytes)], {
