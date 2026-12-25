@@ -108,6 +108,26 @@ describe("fingerprints made on Windows", () => {
     expect(nativeDifferences(windows, fingerprint(NEW_IMAGE))).toEqual([]);
   });
 
+  test("keeps a native module that Windows also records as a plugin", () => {
+    const expo = (reasons: string[]): Fingerprint => {
+      const base = fingerprint(NEW_IMAGE);
+      const source = {
+        type: "dir" as const,
+        filePath:
+          "../../node_modules/.bun/expo@57.0.30+ef67d21525dac52a/node_modules/expo",
+        hash: "ddd",
+        reasons,
+      };
+      return { ...base, sources: [...base.sources, source] };
+    };
+    expect(
+      nativeDifferences(
+        expo(["expoAutolinkingIos"]),
+        expo(["expoAutolinkingIos", "expoConfigPlugins"]),
+      ),
+    ).toEqual([]);
+  });
+
   test("still reports a config plugin of our own", () => {
     expect(
       nativeDifferences(

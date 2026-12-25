@@ -44,9 +44,13 @@ export function stripBunStoreHashes(text: string): string {
 /** Expo's own ignore pattern `**\/node_modules/**\/node_modules/**`. */
 const NESTED_NODE_MODULES = /(^|\/)node_modules\/.+\/node_modules\//;
 
-/** A plugin file only a fingerprint made on Windows contains. */
+/**
+ * A plugin file only a fingerprint made on Windows contains. A native module
+ * that is a plugin too (`expo` itself) is in every fingerprint, so it stays.
+ */
 function isWindowsOnlySource(source: FingerprintSource): boolean {
   return (
+    !isNativeModuleSource(source) &&
     (source.reasons?.includes("expoConfigPlugins") ?? false) &&
     NESTED_NODE_MODULES.test(source.filePath ?? "")
   );
