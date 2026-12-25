@@ -56,8 +56,10 @@ describe("word fall engine", () => {
       "utf8",
     );
     expect(screenSource).toContain("<KeyboardAvoidingView");
+    // Android too: edge to edge, the window does not resize for the keyboard.
+    expect(screenSource).toContain('behavior="padding"');
     expect(screenSource).toContain(
-      'behavior={Platform.OS === "ios" ? "padding" : undefined}',
+      "keyboardVerticalOffset={keyboardVerticalOffset}",
     );
   });
 
@@ -80,9 +82,13 @@ describe("word fall engine", () => {
       new URL("./word-fall-screen.tsx", import.meta.url),
       "utf8",
     );
-    const bottomInset = screenSource.match(/const PLAYER_BOTTOM = (\d+);/)?.[1];
+    const insets = screenSource.match(
+      /const PLAYER_BOTTOM = Platform\.OS === "android" \? (\d+) : (\d+);/,
+    );
 
-    expect(Number(bottomInset)).toBeGreaterThanOrEqual(120);
+    // The mistyped letters under the ship take about 24pt.
+    expect(Number(insets?.[1])).toBeGreaterThanOrEqual(40);
+    expect(Number(insets?.[2])).toBeGreaterThanOrEqual(120);
   });
 
   test("switches the prompt and typed answer with the answer language", () => {

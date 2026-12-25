@@ -60,6 +60,27 @@ function parseColor(color: string) {
 }
 
 /**
+ * The fill and label of a solid button. In dark mode a neutral primary (the
+ * Hakgyo default, or a black or grey brand) is lifted only to a mid grey,
+ * which reads as a disabled button, so those buttons use the foreground.
+ */
+export function solidActionColors(
+  colors: Pick<
+    ThemeColors,
+    "background" | "foreground" | "primary" | "primaryForeground"
+  >,
+  colorScheme: ColorScheme,
+) {
+  const primary = parseColor(colors.primary);
+  const channels = primary && [primary.red, primary.green, primary.blue];
+  const isNeutral =
+    !!channels && Math.max(...channels) - Math.min(...channels) <= 24;
+  return colorScheme === "dark" && isNeutral
+    ? { fill: colors.foreground, label: colors.background }
+    : { fill: colors.primary, label: colors.primaryForeground };
+}
+
+/**
  * Composites a (possibly translucent) overlay onto an opaque base and returns
  * the solid result. Falls back to the overlay when either color is not hex or
  * rgb(a).

@@ -7,18 +7,29 @@ import {
   useMemo,
   useState,
 } from "react";
-import { type LayoutChangeEvent, View } from "react-native";
+import {
+  type LayoutChangeEvent,
+  PixelRatio,
+  Platform,
+  View,
+} from "react-native";
 import Animated, {
   type SharedValue,
   useAnimatedReaction,
   useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
+  withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 export type PagerHandle = { scrollTo: (index: number) => void };
+
+const isAndroid = Platform.OS === "android";
+/** Android: how long the height takes to follow a page the pager settled on. */
+const SETTLE_HEIGHT_MS = 180;
 
 /**
  * A horizontal pager whose height follows the page in view: pages differ in
@@ -34,6 +45,12 @@ export type PagerHandle = { scrollTo: (index: number) => void };
  * - `bleed` reaches out over the screen gutter so pages slide in from the
  *   screen edge; `gap` spaces pages apart.
  * - `position` lets the owner read the scroll offset in pages (page dots).
+ *
+ * Android stops a snap halfway when the scroll view's height changes while
+ * the snap runs (`ReactHorizontalScrollView.onLayout` force-finishes its
+ * scroller), which left the pager resting between two pages. So on Android
+ * the height blends only while the finger drags; from the release it holds,
+ * and once the snap has settled it eases to the page in view.
  */
 export function Pager({
   ref,
@@ -59,8 +76,15 @@ export function Pager({
   renderPage: (index: number) => ReactNode;
 }) {
   const [pageWidth, setPageWidth] = useState(0);
-  // Pages sit a gap apart; one swipe moves a page and its gap.
-  const interval = pageWidth + gap;
+  // Pages sit a gap apart; one swipe moves a page and its gap. Both are on
+  // the pixel grid, so page k starts exactly k intervals of whole pixels in.
+  const interval = pageWidth + PixelRatio.roundToNearestPixel(gap);
+  // Android truncates snapToInterval to whole pixels, so an interval of
+  // 917.9999 pixels would snap one pixel short per page: nudge it a quarter
+  // pixel up to land on the pixel the pages are laid out on.
+  const snapInterval = isAndroid
+    ? interval + 0.25 / PixelRatio.get()
+    : interval;
   const intervalValue = useSharedValue(interval);
   useEffect(() => {
     intervalValue.value = interval;
@@ -97,7 +121,9 @@ export function Pager({
   );
 
   const measureWidth = (event: LayoutChangeEvent) => {
-    const nextWidth = Math.round(event.nativeEvent.layout.width);
+    const nextWidth = PixelRatio.roundToNearestPixel(
+      event.nativeEvent.layout.width,
+    );
     if (nextWidth > 0 && nextWidth !== pageWidth) setPageWidth(nextWidth);
   };
 
@@ -114,11 +140,44 @@ export function Pager({
     [heights],
   );
 
+  /** The height held through an Android snap; -1 while it follows the pages. */
+  const heldHeight = useSharedValue(-1);
+  /** The height of the page in view, blended between neighbours mid-swipe. */
+  const height = useDerivedValue(() => {
+    if (heldHeight.value >= 0) return heldHeight.value;
+    const list = heights.value;
+    const from = Math.max(0, Math.min(count - 1, Math.floor(position.value)));
+    const to = Math.min(count - 1, from + 1);
+    const progress = Math.max(0, Math.min(1, position.value - from));
+    const fromHeight = list[from] || list[to] || 0;
+    const toHeight = list[to] || fromHeight;
+    return fromHeight + (toHeight - fromHeight) * progress;
+  });
+
   const onScroll = useAnimatedScrollHandler({
     onScroll: (event) => {
       if (intervalValue.value > gap) {
         position.value = event.contentOffset.x / intervalValue.value;
       }
+    },
+    onEndDrag: () => {
+      // The snap starts now: keep the height already on screen until it ends
+      // (this also stops a settle still easing from the last swipe).
+      if (isAndroid && height.value > 0) heldHeight.value = height.value;
+    },
+    onMomentumEnd: () => {
+      if (!isAndroid || heldHeight.value < 0) return;
+      const list = heights.value;
+      const page = Math.max(0, Math.min(count - 1, Math.round(position.value)));
+      const target = list[page] || heldHeight.value;
+      heldHeight.value = withTiming(
+        target,
+        { duration: SETTLE_HEIGHT_MS },
+        (finished) => {
+          // Interrupted by the next swipe, which holds the height again.
+          if (finished) heldHeight.value = -1;
+        },
+      );
     },
   });
 
@@ -135,17 +194,10 @@ export function Pager({
     },
   );
 
-  const heightStyle = useAnimatedStyle(() => {
-    const list = heights.value;
-    const from = Math.max(0, Math.min(count - 1, Math.floor(position.value)));
-    const to = Math.min(count - 1, from + 1);
-    const progress = Math.max(0, Math.min(1, position.value - from));
-    const fromHeight = list[from] || list[to] || 0;
-    const toHeight = list[to] || fromHeight;
-    const height = fromHeight + (toHeight - fromHeight) * progress;
-    // Unmeasured: let the list size itself for the first layout.
-    return height > 0 ? { height } : {};
-  });
+  // Unmeasured: let the list size itself for the first layout.
+  const heightStyle = useAnimatedStyle(() =>
+    height.value > 0 ? { height: height.value } : {},
+  );
 
   return (
     <View onLayout={measureWidth}>
@@ -162,7 +214,7 @@ export function Pager({
             horizontal
             decelerationRate="fast"
             disableIntervalMomentum
-            snapToInterval={interval}
+            snapToInterval={snapInterval}
             snapToAlignment="start"
             showsHorizontalScrollIndicator={false}
             // Pages keep their own height; the bleed pads the first and last.
