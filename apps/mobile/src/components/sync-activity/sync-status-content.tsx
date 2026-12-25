@@ -4,6 +4,8 @@ import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 
 import {
   applyOtaUpdate,
+  COLD_START_HINT,
+  OTA_NEEDS_COLD_START,
   otaUpdatesEnabled,
   useOtaUpdateState,
 } from "../../lib/ota-updates";
@@ -154,7 +156,11 @@ function AppUpdateSection() {
           status={status?.label}
         />
       </SettingsSection>
-      {readyUpdate ? (
+      {readyUpdate && OTA_NEEDS_COLD_START ? (
+        <Text className="text-center text-xs text-muted-foreground">
+          {`${COLD_START_HINT} Pembaruan langsung terpasang.`}
+        </Text>
+      ) : readyUpdate ? (
         <Action variant="secondary" onPress={applyOtaUpdate}>
           Mulai ulang untuk memperbarui
         </Action>

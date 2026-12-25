@@ -24,7 +24,7 @@ What the Hakgyo iOS app needs to pass App Review, what the code already covers, 
    - The app record for `com.rorez.hakgyo` exists (Apple ID `6759476908`, set as `submit.production.ios.ascAppId` in `apps/mobile/eas.json`).
    - Privacy Policy URL: `https://hakgyo.id/privacy`. Support URL: `https://hakgyo.id/support`.
    - App Privacy: name, email, user ID, device ID (push token), other user content (answers), product interaction (learning progress). All linked to the user, none used for tracking, purpose *App Functionality*. Audio is turned into text by Apple's speech recognition; Hakgyo never receives recordings.
-   - Age rating: answer the current questionnaire (including the social-media question). No user-to-user messaging; account creation is available.
+   - Age rating: 13+. Contests is *Frequent*, because Apple counts competing for rankings and the app has a weekly leaderboard and event rankings; everything else is None or No (no social media, messaging, shared location, dating, ads or gambling). It matches the minimum age of 13 in the privacy policy. EAS metadata has no fields for social media, shared location and dating, so answer those in App Store Connect.
    - iPad screenshots are required because `supportsTablet` is true.
 4. **Production data**: make sure the Hangeul Mastery course is `PUBLISHED`, otherwise a new reviewer account starts empty.
 5. **Review account**: create a learner account in production that is enrolled in a Group belajar with materials, an open assessment and vocabulary, and put its credentials in App Review Information.

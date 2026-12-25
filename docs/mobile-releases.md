@@ -6,6 +6,7 @@ How the Expo app gets new code, how an old build is made to update, and the chec
 
 - `runtimeVersion` uses the `appVersion` policy (`apps/mobile/app.config.ts`): the runtime is the app `version`, for example `1.0.0`. An EAS Update only reaches binaries of the same runtime, so once `1.1.0` ships, `1.0.0` binaries keep receiving only updates published for `1.0.0`.
 - Build profiles in `apps/mobile/eas.json` publish to the channel of the same name (`development`, `preview`, `production`) and use the EAS environment of that name. Run `eas` from `apps/mobile`; there is no root `eas.json`.
+- The `simulator` profile is `preview` as an iOS Simulator build. Run it on [Expo Simulators](https://docs.expo.dev/eas/simulators/introduction/) to test iOS without a Mac: `eas build --platform ios --profile simulator`, then `eas simulator:start --platform ios --build-id <id> --max-duration-minutes 15`. Stop the session when done; it uses the plan's simulator minutes.
 - Bump `version` whenever native code changes: a new or upgraded native module, an Expo SDK upgrade, a config plugin, permissions or other native settings in `app.config.ts`. Then build and submit new binaries.
 
 ## Publishing an update
@@ -31,8 +32,10 @@ Cold starts can be days apart while the OS keeps the app suspended, so `OtaUpdat
 
 1. checks and downloads every time the app returns to the foreground. A check without a new update fetches only the manifest;
 2. shows the download through the sync activity surfaces: `selectSyncActivity` reports it as `updating` ("Mengunduh pembaruan aplikasi", with a percentage when the server sends sizes), ahead of download summaries and queued progress;
-3. applies the update by itself (`Updates.reloadAsync()`) only on a fresh start, so it never cuts into a study session: when the learner returns after at least 10 minutes in the background and it is already downloaded, or when its download finishes within 20 seconds of a launch or such a return. Either way the learner must be on a tab root (no lesson, attempt, game or sheet open) and no sync may be running. It never reloads while backgrounded, which Expo marks experimental;
-4. otherwise reports it as `update` once sync has nothing else to say, so the iOS 26 tab bar accessory and the Android snackbar ("Mulai ulang") restart the app, and the sync status sheet lists the app version with a restart button.
+3. on Android, applies the update by itself (`Updates.reloadAsync()`) only on a fresh start, so it never cuts into a study session: when the learner returns after at least 10 minutes in the background and it is already downloaded, or when its download finishes within 20 seconds of a launch or such a return. Either way the learner must be on a tab root (no lesson, attempt, game or sheet open) and no sync may be running. It never reloads while backgrounded, which Expo marks experimental;
+4. otherwise, on Android, reports it as `update` once sync has nothing else to say, so the snackbar ("Mulai ulang") restarts the app, and the sync status sheet lists the app version with a restart button.
+
+On iOS a downloaded update applies only on the next cold start, and the app never reloads while it runs (`OTA_NEEDS_COLD_START`). React Native before 0.88.2 can use freed memory when the old instance is torn down during a render ([react/react-native#60324](https://github.com/react/react-native/issues/60324)); a TestFlight tester hit it on 1.0.2 build 10, and on a cloud simulator 3 of 10 fresh installs of 1.0.2 crashed right after downloading an update, before signing in. The other 7 reloaded and survived, so one good run proves nothing: check the log for `restartCount: 1` instead. The sync status sheet, Pengaturan → Periksa pembaruan and the forced update gate tell the learner to close and reopen the app instead. Remove this once the app is on React Native 0.88.2 or later. Builds made before this change still reload and can crash when a newer update is published for them.
 
 The outbox is in SQLite, so a reload loses no progress. Pengaturan → Periksa pembaruan stays as the manual path.
 
@@ -40,7 +43,7 @@ The outbox is in SQLite, so a reload loses no progress. Pengaturan → Periksa p
 
 Every mobile request sends `x-hakgyo-client: protocol=…;runtime=…;update=…;platform=…`. Sync procedures reject clients older than `MIN_SYNC_PROTOCOL` (`@hakgyo/shared/mobile-sync`) with `UPGRADE_REQUIRED`, and the app shows `ForcedUpdateGate`:
 
-1. It checks for an EAS Update on the binary's channel and runtime, downloads it and reloads.
+1. It checks for an EAS Update on the binary's channel and runtime, downloads it and reloads (on iOS it asks the learner to close and reopen the app).
 2. When none exists (the fix needs a new binary), it links to the store listing in `STORE_URLS` (`apps/mobile/src/components/forced-update-gate.tsx`) and lists the "Yang baru" entries of newer versions, which it loads from `mobileRelease.storeNotes` because the old binary cannot contain them.
 
 The outbox stays on the device and syncs after the update.
@@ -88,7 +91,7 @@ ORDER BY users DESC;
 
 Test the update path on real `preview` or `production` builds; dev clients skip it. The `development` channel builds are dev clients and cannot run it.
 
-1. Publish an update with `ota:publish` and confirm the build applies it (Profil shows the update id). A build that already has `OtaUpdateWatcher` downloads it when brought back to the foreground, shows "Mengunduh pembaruan aplikasi" and then "Pembaruan aplikasi siap", and applies it by itself after 10 minutes in the background. Older builds still need two cold starts.
+1. Publish an update with `ota:publish` and confirm the build applies it (Profil shows the update id). A build that already has `OtaUpdateWatcher` downloads it when brought back to the foreground, shows "Mengunduh pembaruan aplikasi" and then, on Android, "Pembaruan aplikasi siap", and applies it by itself after 10 minutes in the background. An iPhone applies it on the next cold start. Older builds still need two cold starts.
 2. Trigger the gate with an update available: build a client with a higher `SYNC_PROTOCOL`, raise `MIN_SYNC_PROTOCOL` on the server it talks to, and publish that client as an update. An older build must show the gate, download the update and come back working.
 3. Trigger the gate with no update available (raise the minimum without publishing): the gate must show the store button and open the listing.
 4. Undo both server and channel changes afterwards.

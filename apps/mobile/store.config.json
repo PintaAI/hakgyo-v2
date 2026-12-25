@@ -27,7 +27,7 @@
     },
     "advisory": {
       "alcoholTobaccoOrDrugUseOrReferences": "NONE",
-      "contests": "NONE",
+      "contests": "FREQUENT_OR_INTENSE",
       "gambling": false,
       "gamblingSimulated": "NONE",
       "horrorOrFearThemes": "NONE",

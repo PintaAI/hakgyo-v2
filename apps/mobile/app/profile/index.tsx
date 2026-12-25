@@ -36,6 +36,11 @@ import { TourTarget } from "../../src/tour/tour-target";
 import { apiUrl } from "../../src/config";
 import { authClient } from "../../src/lib/auth-client";
 import { openSyncStatus } from "../../src/lib/navigation";
+import {
+  COLD_START_HINT,
+  OTA_NEEDS_COLD_START,
+  showColdStartHint,
+} from "../../src/lib/ota-updates";
 import { forgetSecureStorage } from "../../src/lib/reset-app";
 import { getStudyReminder } from "../../src/lib/study-reminder";
 import { studyReminderSummary } from "../../src/lib/study-reminder-plan";
@@ -183,6 +188,10 @@ export default function ProfileScreen() {
         return;
       }
       if (isUpdatePending) {
+        if (OTA_NEEDS_COLD_START) {
+          showColdStartHint();
+          return;
+        }
         Alert.alert(
           "Pembaruan siap",
           "Pembaruan yang sudah diunduh sedang menunggu. Mulai ulang sekarang untuk menerapkannya?",
@@ -206,16 +215,19 @@ export default function ProfileScreen() {
       }
       Alert.alert(
         "Pembaruan tersedia",
-        "Unduh dan mulai ulang aplikasi sekarang?",
+        OTA_NEEDS_COLD_START
+          ? "Unduh sekarang?"
+          : "Unduh dan mulai ulang aplikasi sekarang?",
         [
           { text: "Nanti", style: "cancel" },
           {
-            text: "Unduh & mulai ulang",
+            text: OTA_NEEDS_COLD_START ? "Unduh" : "Unduh & mulai ulang",
             onPress: () =>
               void (async () => {
                 try {
                   await Updates.fetchUpdateAsync();
-                  await Updates.reloadAsync();
+                  if (OTA_NEEDS_COLD_START) showColdStartHint();
+                  else await Updates.reloadAsync();
                 } catch (cause) {
                   Alert.alert(
                     "Pembaruan gagal",
@@ -292,7 +304,7 @@ export default function ProfileScreen() {
 
   // Everything on the device goes, including what a sign-out keeps (the
   // onboarding and "Yang baru" markers), then the app restarts as if newly
-  // installed.
+  // installed. On iOS the tester restarts it (see OTA_NEEDS_COLD_START).
   const resetApp = async () => {
     setError(null);
     setIsResettingApp(true);
@@ -311,6 +323,10 @@ export default function ProfileScreen() {
       await authClient.signOut().catch(() => undefined);
       await clearDeviceData();
       await forgetSecureStorage();
+      if (OTA_NEEDS_COLD_START) {
+        Alert.alert("Data sudah dihapus", COLD_START_HINT);
+        return;
+      }
       await reloadAppAsync("Reset aplikasi");
     } catch (cause) {
       setError(
@@ -479,7 +495,9 @@ export default function ProfileScreen() {
                   isCheckingUpdates
                     ? "Memeriksa…"
                     : isUpdatePending
-                      ? "Mulai ulang untuk menerapkan"
+                      ? OTA_NEEDS_COLD_START
+                        ? "Siap dipasang"
+                        : "Mulai ulang untuk menerapkan"
                       : `v${APP_VERSION}`
                 }
                 symbol="checkmark"

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { useOtaUpdateState } from "../lib/ota-updates";
+import { OTA_NEEDS_COLD_START, useOtaUpdateState } from "../lib/ota-updates";
 import { useAppTheme } from "../providers/AppThemeProvider";
 import { useMobileSync } from "../providers/MobileSyncProvider";
 import { selectSyncActivity, type SyncActivity } from "./activity";
@@ -36,7 +36,10 @@ export function useSyncActivity(): SyncActivity | null {
     refreshPhase,
   } = useMobileSync();
   const { hasIndex, courseTitles } = useIndexedCourses();
-  const appUpdate = useOtaUpdateState();
+  const otaUpdate = useOtaUpdateState();
+  // Nothing to press where the update waits for a cold start, so no notice.
+  const appUpdate =
+    OTA_NEEDS_COLD_START && otaUpdate?.status === "ready" ? null : otaUpdate;
   const [now, setNow] = useState(Date.now);
   const activity = selectSyncActivity({
     bundles,
