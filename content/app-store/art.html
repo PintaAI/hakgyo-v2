@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><title>Header dan Search Results App Store Hakgyo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@800&family=Noto+Sans+KR:wght@500;900&display=block">
+<style>
+  /* Kertas kotak 원고지: baris huruf diselingi baris sempit. Kata utama dan frasanya ada di area aman Apple. */
+  * { box-sizing: border-box; margin: 0 }
+  body { width: 100vw; height: 100vh; overflow: hidden; position: relative; background: #0068f5; color: #fff; --line: rgb(255 255 255 / .26) }
+  div { position: absolute }
+  .cell { border: 3px solid var(--line); display: grid; place-items: center; font-family: "Noto Sans KR"; font-weight: 500; color: rgb(255 255 255 / .3) }
+  .tint { background: rgb(255 255 255 / .1); color: rgb(255 255 255 / .5) }
+  .lit { background: #fff; color: #10151d; font-weight: 900; border-color: #fff; z-index: 1 }
+  .lit::before, .lit::after { content: ""; position: absolute; opacity: .4 }
+  .lit::before { left: 50%; top: 6%; bottom: 6%; border-left: 5px dashed #7fb2ff }
+  .lit::after { top: 50%; left: 6%; right: 6%; border-top: 5px dashed #7fb2ff }
+  .lit + .lit { border-left: 5px solid #bcd6ff }
+  .cell b { font-weight: inherit; position: relative; z-index: 1; transform: translateY(-4%) }
+  p { position: absolute; left: 0; right: 0; text-align: center; font-family: Geist; font-weight: 800; letter-spacing: -.04em; line-height: 1 }
+  .safe { outline: 6px solid red; z-index: 9 }
+</style></head>
+<body><script>
+  // art.html?k=header|search   (&safe=1 menggambar area aman)
+  const q = new URLSearchParams(location.search);
+  const ART = {
+    header: { word: "안녕", text: "Halo, bahasa Korea", safe: [1097, 493, 1646, 661], cell: 420, gap: 210, size: 176 },
+    search: { word: "한국어", text: "Belajar bahasa Korea", safe: [836, 765, 2168, 1030], cell: 690, gap: 320, size: 208 },
+  }[q.get("k")];
+  const W = innerWidth, H = innerHeight, { word, text, safe: [sx, sy, sw, sh], cell, gap, size } = ART;
+  // Kata dari materi di aplikasi, satu suku kata per kotak.
+  const FILL = [..."학교노래친구커피여행하늘가게어제메뉴시계요리배우휴가무료나무바다사랑우유"];
+  const add = (cls, x, y, w, h, t = "") => {
+    const d = document.createElement("div"); d.className = cls;
+    d.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;font-size:${h * .62}px`;
+    d.innerHTML = t && `<b>${t}</b>`; document.body.append(d);
+  };
+  const n = word.length, x0 = Math.round(sx + sw / 2 - (n * cell) / 2), y0 = Math.round(sy + (sh - cell - gap) / 2), step = cell + gap;
+  let k = 0;
+  for (let r = -Math.ceil(y0 / step); y0 + r * step < H; r++)
+    for (let c = -Math.ceil(x0 / cell); x0 + c * cell < W; c++) {
+      const lit = r === 0 && c >= 0 && c < n;
+      add(lit ? "cell lit" : "cell" + ((c * 3 + r * 5 + 60) % 7 === 0 ? " tint" : ""), x0 + c * cell, y0 + r * step, cell, cell, lit ? word[c] : FILL[k++ % FILL.length]);
+    }
+  const p = document.createElement("p"); p.textContent = text;
+  p.style.cssText = `top:${y0 + cell + (gap - size) / 2 - size * .02}px;font-size:${size}px`; document.body.append(p);
+  if (q.get("safe")) add("safe", sx, sy, sw, sh);
+</script></body></html>
