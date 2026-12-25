@@ -2,6 +2,7 @@ import * as Updates from "expo-updates";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Platform, Text } from "react-native";
 
+import { COLD_START_HINT, OTA_NEEDS_COLD_START } from "../lib/ota-updates";
 import { api } from "../lib/trpc";
 import { APP_VERSION } from "../lib/release-notes";
 import { useAppTheme } from "../providers/AppThemeProvider";
@@ -12,6 +13,7 @@ type Phase =
   | { kind: "checking" }
   | { kind: "downloading" }
   | { kind: "restarting" }
+  | { kind: "cold-start" }
   | { kind: "store" }
   | { kind: "error"; message: string };
 
@@ -36,7 +38,8 @@ function storeUrl() {
 
 /**
  * Full-screen gate shown when the server requires a newer client protocol.
- * Mirrors the manual "Check for updates" flow: check → fetch → reload; the
+ * Mirrors the manual "Check for updates" flow: check → fetch → reload (on iOS
+ * the learner closes and reopens the app instead); the
  * "Yang baru" prompt then shows the update's notes. When no OTA update can
  * fix it (updates disabled, dev client, nothing published) it points to the
  * app store and lists what the store build adds, which only the server knows.
@@ -71,6 +74,10 @@ export function ForcedUpdateGate({ minProtocol }: { minProtocol: number }) {
         setPhase({ kind: "downloading" });
         await Updates.fetchUpdateAsync();
         if (!active) return;
+        if (OTA_NEEDS_COLD_START) {
+          setPhase({ kind: "cold-start" });
+          return;
+        }
         setPhase({ kind: "restarting" });
         await Updates.reloadAsync();
       } catch (cause) {
@@ -111,9 +118,11 @@ export function ForcedUpdateGate({ minProtocol }: { minProtocol: number }) {
             ? "Mengunduh pembaruan…"
             : phase.kind === "restarting"
               ? "Memulai ulang untuk menerapkan pembaruan…"
-              : phase.kind === "error"
-                ? phase.message
-                : `Versi Hakgyo ini tidak dapat lagi disinkronkan dengan server. Pasang versi terbaru dari ${storeName} untuk melanjutkan belajar.`
+              : phase.kind === "cold-start"
+                ? `Pembaruan sudah diunduh. ${COLD_START_HINT}`
+                : phase.kind === "error"
+                  ? phase.message
+                  : `Versi Hakgyo ini tidak dapat lagi disinkronkan dengan server. Pasang versi terbaru dari ${storeName} untuk melanjutkan belajar.`
       }
       notesTitle={
         notes[0] ? `Yang baru di versi ${notes[0].version}` : undefined
@@ -132,7 +141,7 @@ export function ForcedUpdateGate({ minProtocol }: { minProtocol: number }) {
         </>
       }
       actions={
-        busy ? null : (
+        busy || phase.kind === "cold-start" ? null : (
           <>
             {listing ? (
               <Action onPress={openStore}>{`Buka ${storeName}`}</Action>

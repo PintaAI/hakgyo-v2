@@ -1,13 +1,26 @@
 import { usePathname } from "expo-router";
 import * as Updates from "expo-updates";
 import { useEffect, useRef } from "react";
-import { AppState } from "react-native";
+import { Alert, AppState, Platform } from "react-native";
 
 import { useMobileSync } from "../providers/MobileSyncProvider";
 import type { AppUpdateState } from "../sync/activity";
 
 /** EAS Updates run in release builds only, never in a dev client. */
 export const otaUpdatesEnabled = !__DEV__ && Updates.isEnabled;
+
+/**
+ * On iOS a downloaded update waits for the next cold start. Reloading while
+ * the app runs tears down the old React instance while its JavaScript thread
+ * may still be rendering, and React Native before 0.88.2 then uses freed
+ * memory and crashes (react/react-native#60324): 3 of 10 fresh installs
+ * crashed seconds after the first launch. Never call `Updates.reloadAsync()`
+ * or `reloadAppAsync()` on iOS until React Native has that fix.
+ */
+export const OTA_NEEDS_COLD_START = Platform.OS === "ios";
+
+export const COLD_START_HINT =
+  "Tutup Hakgyo dari daftar aplikasi yang terbuka, lalu buka lagi.";
 
 /**
  * Away at least this long, the learner is starting over rather than picking
@@ -47,8 +60,14 @@ function fetchOtaUpdate(): Promise<boolean> {
   return inFlight;
 }
 
-/** Restarts the JavaScript on the downloaded update. */
+/** Tells the learner how to get the downloaded update in (iOS). */
+export function showColdStartHint() {
+  Alert.alert("Pembaruan siap", `${COLD_START_HINT} Progresmu tetap aman.`);
+}
+
+/** Restarts the JavaScript on the downloaded update. Not for iOS. */
 export function applyOtaUpdate() {
+  if (OTA_NEEDS_COLD_START) return;
   void Updates.reloadAsync().catch(() => undefined);
 }
 
@@ -79,9 +98,12 @@ export function useOtaUpdateState(): AppUpdateState | null {
  * expo-updates checks only on a cold start, which can be days away while the
  * OS keeps the app suspended, so this also checks and downloads every time
  * the app comes back to the foreground. The sync activity surfaces show the
- * download and then offer "Mulai ulang" (see `selectSyncActivity`).
+ * download and, on Android, then offer "Mulai ulang" (see
+ * `selectSyncActivity`).
  *
- * An update applies by itself only on a fresh start, so it never cuts into a
+ * On iOS that is all: the update applies on the next cold start (see
+ * `OTA_NEEDS_COLD_START`). On Android it also applies by itself, only on a
+ * fresh start, so it never cuts into a
  * study session: on a return after 10 minutes in the background when it is
  * already downloaded, or when its download finishes within 20 seconds of a
  * launch or such a return. Either way the learner must be on a tab root and

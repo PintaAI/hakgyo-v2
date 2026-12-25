@@ -22,8 +22,8 @@ export type SyncActivityKind =
  * What sync is doing that the learner should know about, in the copy every
  * surface shows (the iOS tab bar accessory, the Android snackbar). An app
  * update uses the same surfaces while it downloads (`updating`) and once it
- * waits for a restart (`update`), where pressing it restarts the app instead
- * of opening the sync status.
+ * waits for a restart (`update`, Android only), where pressing it restarts the
+ * app instead of opening the sync status.
  */
 export type SyncActivity = {
   kind: SyncActivityKind;
