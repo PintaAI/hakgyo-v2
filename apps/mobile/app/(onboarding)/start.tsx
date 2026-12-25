@@ -345,7 +345,7 @@ function IntroCopy({
 }
 
 /** Plain facts under the first slide's pitch, each true of every account. */
-const INTRO_FACTS = ["Mulai gratis", "Bisa offline", "iPhone & Android"];
+const INTRO_FACTS = ["Mulai gratis", "Bisa offline", "HP & tablet"];
 
 function IntroFacts() {
   return (

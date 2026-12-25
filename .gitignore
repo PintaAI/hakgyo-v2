@@ -13,6 +13,7 @@ dist/
 .env.development.local
 .env.test.local
 .env.production.local
+.env.eas-simulator
 client_secret_*.json
 
 # IDE
