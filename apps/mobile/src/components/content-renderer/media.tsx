@@ -69,6 +69,17 @@ export function assetSource(assetId: string) {
   return assetId ? `${assetUrlPrefix}${assetId}` : "";
 }
 
+/** Tallest box (width / height) an uncropped image gets; a taller one is letterboxed. */
+const minContainedAspectRatio = 0.6;
+
+/** Natural ratios by source, so a remounted image (paging a quiz) does not jump. */
+const naturalAspectRatios = new Map<string, number>();
+
+/**
+ * An image in its box. The default crops to 4:3, which suits illustrations.
+ * Use `aspect="auto"` with `fit="contain"` when the learner must see all of it,
+ * such as a sign, table or chart in a question.
+ */
 export function ContentImage({
   accessibilityLabel,
   aspect = "4:3",
@@ -83,10 +94,16 @@ export function ContentImage({
   source?: string;
 }) {
   const resolved = useResolvedSource(source);
-  const [naturalAspectRatio, setNaturalAspectRatio] = useState(4 / 3);
+  const [measured, setMeasured] = useState<{ ratio: number; source: string }>();
+  const naturalAspectRatio =
+    (measured && measured.source === source
+      ? measured.ratio
+      : source && naturalAspectRatios.get(source)) || 4 / 3;
   const aspectRatio =
     aspect === "auto"
-      ? naturalAspectRatio
+      ? fit === "contain"
+        ? Math.max(naturalAspectRatio, minContainedAspectRatio)
+        : naturalAspectRatio
       : aspect === "square"
         ? 1
         : aspect === "3:2"
@@ -107,10 +124,12 @@ export function ContentImage({
             className="h-full w-full"
             contentFit={fit}
             onLoad={(event) => {
-              if (aspect !== "auto") return;
+              if (aspect !== "auto" || !source) return;
               const { height, width } = event.source;
-              if (height > 0 && width > 0)
-                setNaturalAspectRatio(width / height);
+              if (!(height > 0 && width > 0)) return;
+              const ratio = width / height;
+              naturalAspectRatios.set(source, ratio);
+              setMeasured({ ratio, source });
             }}
             source={{ uri: resolved.url }}
             style={{ width: "100%", height: "100%" }}

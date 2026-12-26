@@ -180,7 +180,9 @@ function ImageBlock({ block }: BlockRendererProps) {
   return (
     <ContentImage
       accessibilityLabel={stringProp(block.props, "name", "Gambar materi")}
+      aspect="auto"
       caption={stringProp(block.props, "caption")}
+      fit="contain"
       source={stringProp(block.props, "url")}
     />
   );
