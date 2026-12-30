@@ -22,20 +22,10 @@ const platforms: {
     icon: <SmartphoneIcon className="size-6" aria-hidden="true" />,
     steps: [
       { text: "Ketuk Unduh untuk iPhone di halaman ini." },
-      {
-        text: "Pasang aplikasi TestFlight dari App Store, lalu kembali ke halaman ini.",
-      },
-      { text: "Ketuk lagi Unduh untuk iPhone, lalu Terima dan Pasang." },
+      { text: "Di App Store, ketuk Dapatkan dan tunggu sampai terpasang." },
       { text: "Buka Hakgyo dan masuk dengan akunmu." },
     ],
-    ...(mobileAppStoreLinks.testFlight
-      ? {
-          action: {
-            href: mobileAppStoreLinks.testFlight,
-            label: "Buka TestFlight",
-          },
-        }
-      : {}),
+    action: { href: mobileAppStoreLinks.appStore, label: "Buka App Store" },
   },
   {
     name: "Android",
@@ -72,7 +62,7 @@ const platforms: {
   },
 ];
 
-/** How to install the beta on each platform. */
+/** How to install the app on each platform. */
 export function AppInstallSlide() {
   return (
     <Slide id="pasang">
@@ -80,7 +70,7 @@ export function AppInstallSlide() {
         id="pasang"
         title="Pasang dalam"
         muted="beberapa langkah."
-        description="Selama Hakgyo belum ada di App Store dan Google Play, pasang versi beta dengan cara berikut."
+        description="Di iPhone, pasang langsung dari App Store. Versi Android masih beta di Google Play, jadi ikuti langkahnya."
         descriptionOnPhones={false}
         className="max-w-4xl"
       />

@@ -6,16 +6,16 @@ import { appInstallGuidePath, mobileAppStoreLinks } from "~/lib/mobile-app";
 import { cn } from "~/lib/utils";
 
 /**
- * The beta installs, one button per platform. iPhone has no logo: Apple's
- * guidelines forbid the standalone Apple logo, and its App Store badge may
- * only link to the App Store.
+ * The installs, one button per platform: the App Store for iPhone and the
+ * Google Play beta for Android. iPhone has no logo, because Apple's guidelines
+ * forbid the standalone Apple logo.
  */
 const downloads = [
   {
     platform: "iPhone",
-    note: "Beta lewat TestFlight",
-    shortNote: "TestFlight",
-    href: mobileAppStoreLinks.testFlight,
+    note: "Tersedia di App Store",
+    shortNote: "App Store",
+    href: mobileAppStoreLinks.appStore,
     icon: <SmartphoneIcon className="size-6 shrink-0" aria-hidden="true" />,
   },
   {

@@ -1,13 +1,11 @@
 // Learning happens in the native app; the web only hands learners over to it.
-// Store links stay null until the app is published, which renders the store
-// badges as "Segera hadir". Until the store listings exist, iPhone users join
-// the public TestFlight beta and Android users join the Google Play closed
-// test: they join the Google Group the test is shared with, opt in as a
-// tester, then install from Google Play.
+// The iPhone app is on the App Store. `playStore` stays null until the Android
+// app is published; until then Android users join the Google Play closed test:
+// they join the Google Group the test is shared with, opt in as a tester, then
+// install from Google Play.
 export const mobileAppStoreLinks: {
-  appStore: string | null;
+  appStore: string;
   playStore: string | null;
-  testFlight: string | null;
   androidBeta: {
     /**
      * Public Google Group; only its members can opt in. Its about page, since
@@ -20,9 +18,8 @@ export const mobileAppStoreLinks: {
     install: string;
   } | null;
 } = {
-  appStore: null,
+  appStore: "https://apps.apple.com/app/id6759476908",
   playStore: null,
-  testFlight: "https://testflight.apple.com/join/yGEtbK2q",
   androidBeta: {
     group: "https://groups.google.com/g/hakgyo-beta-testers/about",
     optIn: "https://play.google.com/apps/testing/com.rorez.hakgyo",
