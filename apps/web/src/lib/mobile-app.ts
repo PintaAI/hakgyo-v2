@@ -18,7 +18,9 @@ export const mobileAppStoreLinks: {
     install: string;
   } | null;
 } = {
-  appStore: "https://apps.apple.com/app/id6759476908",
+  // Keep the country: the app is sold only in Indonesia and South Korea, and
+  // without one browsers get a 404.
+  appStore: "https://apps.apple.com/id/app/hakgyo/id6759476908",
   playStore: null,
   androidBeta: {
     group: "https://groups.google.com/g/hakgyo-beta-testers/about",
