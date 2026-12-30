@@ -176,16 +176,7 @@ function buildLandingPolicy(
         label: `Open in the Hakgyo app: ${course.title}`,
       },
     ]),
-    ...(mobileAppStoreLinks.appStore
-      ? [{ url: mobileAppStoreLinks.appStore, label: "App Store" }]
-      : mobileAppStoreLinks.testFlight
-        ? [
-            {
-              url: mobileAppStoreLinks.testFlight,
-              label: "iPhone beta (TestFlight)",
-            },
-          ]
-        : []),
+    { url: mobileAppStoreLinks.appStore, label: "App Store" },
     ...(mobileAppStoreLinks.playStore
       ? [{ url: mobileAppStoreLinks.playStore, label: "Google Play" }]
       : mobileAppStoreLinks.androidBeta

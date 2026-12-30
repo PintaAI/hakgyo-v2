@@ -13,8 +13,8 @@ const questions = [
     "Kelas dan materinya sama. Aplikasi menambahkan mode offline, game latihan, latihan pengucapan dengan suara, dan notifikasi.",
   ],
   [
-    "Kenapa versi iPhone lewat TestFlight?",
-    "Aplikasi masih versi beta. TestFlight adalah aplikasi resmi Apple untuk mencoba aplikasi sebelum rilis di App Store.",
+    "Sudah memasang versi beta iPhone dari TestFlight?",
+    "Buka dulu aplikasinya saat online supaya progresmu terkirim, lalu pasang Hakgyo dari App Store. Versi App Store menggantikan versi beta, dan progresmu tetap ada di akunmu.",
   ],
   [
     "Kenapa versi Android harus gabung grup dulu?",

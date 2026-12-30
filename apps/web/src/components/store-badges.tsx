@@ -2,24 +2,17 @@ import { appInstallGuidePath, mobileAppStoreLinks } from "~/lib/mobile-app";
 import { cn } from "~/lib/utils";
 
 /**
- * App Store and Google Play links, or "Segera hadir" placeholders while
- * `mobileAppStoreLinks` has no URL for a store. Before the store listings
- * exist, the badges link to the TestFlight beta and the steps that join the
- * Android beta on Google Play.
+ * App Store and Google Play links. Before the Google Play listing is public,
+ * its badge links to the steps that join the Android beta, or reads "Segera
+ * hadir" when there is no beta either.
  */
 export function StoreBadges({ className }: { className?: string }) {
   const stores = [
-    mobileAppStoreLinks.appStore || !mobileAppStoreLinks.testFlight
-      ? {
-          name: "App Store",
-          action: "Unduh di",
-          href: mobileAppStoreLinks.appStore,
-        }
-      : {
-          name: "TestFlight",
-          action: "Beta iPhone di",
-          href: mobileAppStoreLinks.testFlight,
-        },
+    {
+      name: "App Store",
+      action: "Unduh di",
+      href: mobileAppStoreLinks.appStore,
+    },
     mobileAppStoreLinks.playStore || !mobileAppStoreLinks.androidBeta
       ? {
           name: "Google Play",
