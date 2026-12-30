@@ -64,7 +64,9 @@ function CustomAssetImage({ block }: BlockRendererProps) {
         "fileName",
         "Gambar pembelajaran",
       )}
+      aspect="auto"
       caption={stringProp(block.props, "caption")}
+      fit="contain"
       source={assetSource(stringProp(block.props, "assetId"))}
     />
   );
