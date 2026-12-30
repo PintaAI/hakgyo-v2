@@ -189,9 +189,8 @@ export function SoonBadge() {
   );
 }
 
-// TODO: WhatsApp number in international format without "+", e.g. 628123456789.
-// Until it is set, wa.me opens WhatsApp and asks the visitor to pick a contact.
-const whatsappNumber = "";
+// International format without "+", as wa.me expects.
+const whatsappNumber = "6285728212056";
 const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
   "Halo, saya tertarik memakai Hakgyo untuk program kelas bahasa Korea saya.",
 )}`;
