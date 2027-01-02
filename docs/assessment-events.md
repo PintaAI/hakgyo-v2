@@ -100,6 +100,9 @@ JSON strings (culture sections).
 
 - `assessmentEvent.getForLearner` returns `media` (asset ids with sizes) once the learner can start or continue the
   event, never before it opens.
+- `storage.createDownloadUrls` signs that media for the event's learners while it is open, and later for
+  those with an attempt (`learnerEventMediaWhere`). A library assessment has no course item, so the
+  event is the only thing that grants access to its files.
 - Web: `src/lib/assessment-media-cache.ts` stores downloads in Cache Storage (memory where it is
   unavailable) keyed by asset id; every media block reads the local copy first. Downloads are
   registered synchronously and started in a layout effect, so URL lookups made while a download
