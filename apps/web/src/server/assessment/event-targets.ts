@@ -172,6 +172,31 @@ export function learnerEventWhere(
   };
 }
 
+/**
+ * Events whose questions, and so their images and audio, the learner may load: an event open to
+ * them that did not exclude them, or one they already have an attempt in (for the review after it
+ * closes). Never a scheduled event, so listening material is not handed out early.
+ */
+export function learnerEventMediaWhere(
+  userId: string,
+  now: Date,
+): Prisma.AssessmentEventWhereInput {
+  return {
+    OR: [
+      { attempts: { some: { userId } } },
+      {
+        AND: [
+          { status: "OPEN" },
+          learnerEventWhere(userId, now, { includeScheduled: false }),
+          {
+            participants: { none: { userId, invalidatedAt: { not: null } } },
+          },
+        ],
+      },
+    ],
+  };
+}
+
 export type EventAccess = {
   /** Lifecycle actions (open, schedule, close, cancel, delete, add classes). */
   manage: boolean;

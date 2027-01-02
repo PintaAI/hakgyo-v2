@@ -39,6 +39,7 @@ import {
   requireCourseItemAccess,
   requireOrganizationPermission,
 } from "~/server/authorization";
+import { learnerEventMediaWhere } from "~/server/assessment/event-targets";
 import { getSuperadminUser } from "~/server/authorization/superadmin";
 import { db } from "~/server/db";
 import { bankContentUses } from "~/server/bank/assets";
@@ -260,7 +261,8 @@ type DownloadableAsset = {
  * administer, PDF book pages for any staff member, assets Hakgyo shares (any
  * signed-in user: question bank media carry no answer keys, see
  * docs/eps-question-generator.md section 3.1), and otherwise files linked to a
- * course item the user can open.
+ * course item the user can open or to an assessment event they take part in
+ * (an event can run a library assessment that has no course item).
  */
 async function findDownloadableAssets(
   assetIds: readonly string[],
@@ -383,9 +385,25 @@ async function findDownloadableAssets(
     ]) {
       if (await canAccessItem(courseItemId)) {
         allowed.push(needsCourseItem.get(link.id)!);
+        needsCourseItem.delete(link.id);
         break;
       }
     }
+  }
+  if (!needsCourseItem.size) return allowed;
+
+  const eventAssets = await db.assessmentAsset.findMany({
+    where: {
+      assetId: { in: [...needsCourseItem.keys()] },
+      assessment: {
+        events: { some: learnerEventMediaWhere(userId, new Date()) },
+      },
+    },
+    distinct: ["assetId"],
+    select: { assetId: true },
+  });
+  for (const { assetId } of eventAssets) {
+    allowed.push(needsCourseItem.get(assetId)!);
   }
   return allowed;
 }
